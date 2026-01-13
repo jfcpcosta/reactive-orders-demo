@@ -20,6 +20,7 @@ public final class CustomerProcessor {
     private static final Logger log = LoggerFactory.getLogger(CustomerProcessor.class);
 
     private final String customerId;
+    private final long processingDelayMs;
 
     // mailbox (unicast: um consumidor)
     private final Sinks.Many<Order> mailbox;
@@ -31,8 +32,10 @@ public final class CustomerProcessor {
     private final AtomicInteger processedCount = new AtomicInteger(0);
     private final AtomicReference<BigDecimal> totalAmount = new AtomicReference<>(BigDecimal.ZERO);
 
-    public CustomerProcessor(String customerId) {
+    public CustomerProcessor(String customerId, long processingDelayMs) {
         this.customerId = customerId;
+        this.processingDelayMs = processingDelayMs;
+
         this.events = Sinks.many().multicast().onBackpressureBuffer();
         this.mailbox = Sinks.many().unicast().onBackpressureBuffer();
 
@@ -78,7 +81,7 @@ public final class CustomerProcessor {
         // Simular latência I/O
         boolean shouldFail = Math.abs(order.orderId().hashCode()) % 20 == 0;
 
-        return Mono.delay(Duration.ofMillis(150))
+        return Mono.delay(Duration.ofMillis(processingDelayMs))
                 .flatMap(tick -> {
                     if (shouldFail) {
                         return Mono.error(new RuntimeException("Simulated failure for demo"));

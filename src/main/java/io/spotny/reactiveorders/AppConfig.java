@@ -16,8 +16,8 @@ public class AppConfig {
     }
 
     @Bean
-    CustomerRegistry customerRegistry(MeterRegistry registry, MetricsRecorder metrics) {
-        return new CustomerRegistry(50, registry, metrics);
+    CustomerRegistry customerRegistry(MeterRegistry registry, MetricsRecorder metrics, DemoProperties props) {
+        return new CustomerRegistry(props.maxBacklogPerCustomer(), props.processingDelayMs(), registry, metrics);
     }
 
     @Bean

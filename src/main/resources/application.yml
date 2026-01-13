@@ -10,3 +10,7 @@ management:
   endpoint:
     health:
       show-details: always
+
+demo:
+  maxBacklogPerCustomer: 50
+  processingDelayMs: 150

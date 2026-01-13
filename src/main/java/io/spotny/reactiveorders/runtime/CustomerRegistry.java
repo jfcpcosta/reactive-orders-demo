@@ -15,13 +15,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class CustomerRegistry {
 
     private final int maxBacklogPerCustomer;
+    private final long processingDelayMs;
     private final ConcurrentHashMap<String, Entry> entries = new ConcurrentHashMap<>();
 
     private final MeterRegistry meterRegistry;
     private final MetricsRecorder metrics;
 
-    public CustomerRegistry(int maxBacklogPerCustomer, MeterRegistry meterRegistry, MetricsRecorder metrics) {
+    public CustomerRegistry(int maxBacklogPerCustomer, long processingDelayMs, MeterRegistry meterRegistry, MetricsRecorder metrics) {
         this.maxBacklogPerCustomer = maxBacklogPerCustomer;
+        this.processingDelayMs = processingDelayMs;
         this.meterRegistry = meterRegistry;
         this.metrics = metrics;
 
@@ -79,7 +81,7 @@ public final class CustomerRegistry {
     }
 
     private Entry createEntry(String customerId) {
-        CustomerProcessor processor = new CustomerProcessor(customerId);
+        CustomerProcessor processor = new CustomerProcessor(customerId, processingDelayMs);
         Entry entry = new Entry(processor);
 
         metrics.registerCustomerBacklogGauge(meterRegistry, customerId, entry.backlog);
