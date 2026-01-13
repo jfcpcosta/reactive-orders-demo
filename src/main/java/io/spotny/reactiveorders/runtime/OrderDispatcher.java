@@ -1,5 +1,6 @@
 package io.spotny.reactiveorders.runtime;
 
+import io.spotny.reactiveorders.api.CustomerStatsResponse;
 import io.spotny.reactiveorders.domain.Order;
 import io.spotny.reactiveorders.domain.OrderEvent;
 import reactor.core.publisher.Flux;
@@ -18,5 +19,9 @@ public final class OrderDispatcher {
 
     public Flux<OrderEvent> events(String customerId) {
         return registry.events(customerId);
+    }
+
+    public Mono<CustomerStatsResponse> stats(String customerId) {
+        return registry.stats(customerId);
     }
 }

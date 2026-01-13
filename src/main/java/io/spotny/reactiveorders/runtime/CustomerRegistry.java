@@ -2,12 +2,14 @@ package io.spotny.reactiveorders.runtime;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.spotny.reactiveorders.api.CustomerStatsResponse;
 import io.spotny.reactiveorders.domain.Order;
 import io.spotny.reactiveorders.domain.OrderEvent;
 import io.spotny.reactiveorders.domain.OrderEventType;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -109,5 +111,15 @@ public final class CustomerRegistry {
         Entry(CustomerProcessor processor) {
             this.processor = processor;
         }
+    }
+
+    public Mono<CustomerStatsResponse> stats(String customerId) {
+        Entry entry = entries.computeIfAbsent(customerId, this::createEntry);
+
+        int backlog = entry.backlog.get();
+        int processed = entry.processor.getProcessedCount();
+        BigDecimal total = entry.processor.getTotalAmount();
+
+        return Mono.just(new CustomerStatsResponse(customerId, backlog, processed, total));
     }
 }

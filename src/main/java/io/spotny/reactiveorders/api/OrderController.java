@@ -49,4 +49,9 @@ public class OrderController {
     public Flux<?> events(@PathVariable("id") String customerId) {
         return dispatcher.events(customerId);
     }
+
+    @GetMapping("/customers/{id}/stats")
+    public Mono<CustomerStatsResponse> stats(@PathVariable("id") String customerId) {
+        return dispatcher.stats(customerId);
+    }
 }

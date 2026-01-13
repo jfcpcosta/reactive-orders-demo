@@ -100,4 +100,12 @@ public final class CustomerProcessor {
                     ));
                 });
     }
+
+    public int getProcessedCount() {
+        return processedCount.get();
+    }
+
+    public BigDecimal getTotalAmount() {
+        return totalAmount.get();
+    }
 }
