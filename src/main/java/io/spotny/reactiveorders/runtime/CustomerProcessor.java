@@ -1,0 +1,85 @@
+package io.spotny.reactiveorders.runtime;
+
+import io.spotny.reactiveorders.domain.Order;
+import io.spotny.reactiveorders.domain.OrderEvent;
+import io.spotny.reactiveorders.domain.OrderEventType;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+public final class CustomerProcessor {
+    private final String customerId;
+
+    // mailbox (unicast: um consumidor)
+    private final Sinks.Many<Order> mailbox;
+
+    // events (multicast: vários listeners, SSE etc.)
+    private final Sinks.Many<OrderEvent> events;
+
+    // estado privado
+    private final AtomicInteger processedCount = new AtomicInteger(0);
+    private final AtomicReference<BigDecimal> totalAmount = new AtomicReference<>(BigDecimal.ZERO);
+
+    public CustomerProcessor(String customerId) {
+        this.customerId = customerId;
+        this.events = Sinks.many().multicast().onBackpressureBuffer();
+        this.mailbox = Sinks.many().unicast().onBackpressureBuffer();
+
+        // consumo sequencial (concatMap) para simular mailbox real
+        this.mailbox.asFlux()
+                .concatMap(this::processSafely)
+                .subscribe(
+                        evt -> events.tryEmitNext(evt),
+                        err -> events.tryEmitNext(new OrderEvent(
+                                OrderEventType.FAILED, customerId, "N/A", Instant.now(),
+                                "Processor crashed unexpectedly: " + err.getMessage()
+                        ))
+                );
+    }
+
+    public Mono<Void> enqueue(Order order) {
+        Sinks.EmitResult res = mailbox.tryEmitNext(order);
+        if (res.isSuccess()) {
+            return Mono.empty();
+        }
+        return Mono.error(new RuntimeException("Mailbox emit failed: " + res));
+    }
+
+    public Flux<OrderEvent> eventStream() {
+        return events.asFlux();
+    }
+
+    private Mono<OrderEvent> processSafely(Order order) {
+        return process(order)
+                .onErrorResume(ex -> Mono.just(new OrderEvent(
+                        OrderEventType.FAILED, customerId, order.orderId(), Instant.now(),
+                        "Processing failed: " + ex.getMessage()
+                )));
+    }
+
+    private Mono<OrderEvent> process(Order order) {
+        // Simular latência I/O
+        boolean shouldFail = Math.abs(order.orderId().hashCode()) % 20 == 0;
+
+        return Mono.delay(Duration.ofMillis(150))
+                .flatMap(tick -> {
+                    if (shouldFail) {
+                        return Mono.error(new RuntimeException("Simulated failure for demo"));
+                    }
+
+                    int count = processedCount.incrementAndGet();
+                    totalAmount.updateAndGet(curr -> curr.add(order.amount()));
+
+                    return Mono.just(new OrderEvent(
+                            OrderEventType.PROCESSED, customerId, order.orderId(), Instant.now(),
+                            "Processed #" + count + " | total=" + totalAmount.get()
+                    ));
+                });
+    }
+}
