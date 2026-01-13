@@ -3,6 +3,8 @@ package io.spotny.reactiveorders.runtime;
 import io.spotny.reactiveorders.domain.Order;
 import io.spotny.reactiveorders.domain.OrderEvent;
 import io.spotny.reactiveorders.domain.OrderEventType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -14,6 +16,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class CustomerProcessor {
+
+    private static final Logger log = LoggerFactory.getLogger(CustomerProcessor.class);
+
     private final String customerId;
 
     // mailbox (unicast: um consumidor)
@@ -57,10 +62,16 @@ public final class CustomerProcessor {
 
     private Mono<OrderEvent> processSafely(Order order) {
         return process(order)
-                .onErrorResume(ex -> Mono.just(new OrderEvent(
-                        OrderEventType.FAILED, customerId, order.orderId(), Instant.now(),
-                        "Processing failed: " + ex.getMessage()
-                )));
+                .onErrorResume(ex -> {
+                    log.warn("order_failed customerId={} orderId={} error={}",
+                            customerId, order.orderId(), ex.toString()
+                    );
+
+                    return Mono.just(new OrderEvent(
+                                    OrderEventType.FAILED, customerId, order.orderId(), Instant.now(),
+                                    "Processing failed: " + ex.getMessage()
+                            ));
+                });
     }
 
     private Mono<OrderEvent> process(Order order) {
@@ -75,6 +86,10 @@ public final class CustomerProcessor {
 
                     int count = processedCount.incrementAndGet();
                     totalAmount.updateAndGet(curr -> curr.add(order.amount()));
+
+                    log.info("order_processed customerId={} orderId={} count={} total={}",
+                            customerId, order.orderId(), count, totalAmount.get()
+                    );
 
                     return Mono.just(new OrderEvent(
                             OrderEventType.PROCESSED, customerId, order.orderId(), Instant.now(),
